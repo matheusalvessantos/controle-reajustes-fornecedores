@@ -14,6 +14,18 @@ Excel (SheetJS, via CDN), usada na importação e na exportação de `.xlsx`.
 
 ## O que a ferramenta faz
 
+- **Abas:** Reajustes (fases parceladas), Produtos (cadastro de produtos) e
+  Impactos.
+- **Produtos (cadastro):** suba a planilha de produtos (comparativo) na aba
+  Produtos. A leitura usa só código, descrição, situação e custo seco,
+  mostra prévia antes de salvar e, ao subir de novo, atualiza sem duplicar.
+  A lista mostra 20 produtos por página, com busca e filtro por situação.
+  Linhas sem custo seco são ignoradas e contadas na prévia. Ao lançar um
+  reajuste, o código casa com o cadastro e puxa a descrição e o custo seco
+  total; a fase soma em cima dele.
+- **Impactos:** cada fase com custo seco, aumento em R$, % de impacto
+  (aumento dividido pelo custo seco) e custo após a fase, com busca, filtro
+  por fornecedor e totais.
 - **Fornecedores:** 95 fornecedores já carregados, com busca digitando o nome
   (sem diferenciar maiúsculas/minúsculas nem acentos) e cadastro de novos
   fornecedores, sem duplicar nomes.
@@ -35,8 +47,8 @@ Excel (SheetJS, via CDN), usada na importação e na exportação de `.xlsx`.
   não duplica fases já lançadas no mesmo mês.
 - **Resumo:** produtos, fases, pendentes, vencidas (pendente com mês anterior
   ao atual, destacada) e aumento total, além do resumo por mês.
-- **Exportação:** planilha `.xlsx` com as abas Resumo, Itens, Parcelas e
-  Por mês.
+- **Exportação:** planilha `.xlsx` com as abas Resumo, Itens, Parcelas,
+  Por mês, Impactos e Cadastro.
 
 ## Dados iniciais
 

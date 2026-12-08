@@ -51,6 +51,14 @@ th{color:var(--muted);font-weight:600}
 .checklist{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px}
 .checklist label{display:flex;gap:8px;align-items:center;margin:6px 0;color:var(--ink);font-size:14px}
 .checklist input{width:auto}
+.maintabs{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap}
+.maintabs button{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.maintabs button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.pager{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.pager button{background:#eef2f1;color:var(--ink);padding:6px 10px;font-size:13px}
+.pager button.active{background:var(--accent);color:#fff}
+.pager span{font-size:13px;color:var(--muted)}
+
 </style>
 </head>
 <body>
@@ -59,6 +67,13 @@ th{color:var(--muted);font-weight:600}
 <p>Produtos, fases de reajuste com data de referência, três jeitos de lançar o aumento e exportação em Excel. Os dados ficam salvos neste navegador.</p>
 </header>
 <main>
+<nav class="maintabs">
+<button id="viewReajustesBtn" type="button" class="active">Reajustes</button>
+<button id="viewProdutosBtn" type="button">Produtos</button>
+<button id="viewImpactosBtn" type="button">Impactos</button>
+</nav>
+<div id="viewReajustes">
+
 <section class="card">
 <h2>Resumo</h2>
 <div class="grid">
@@ -72,7 +87,7 @@ th{color:var(--muted);font-weight:600}
 <button id="exportBtn" type="button">Exportar planilha Excel</button>
 <button id="newProductBtn" type="button" class="ghost">Novo produto</button>
 </div>
-<p class="muted">A exportação gera as abas Resumo, Itens, Parcelas e Por mês. No celular, use a folha de compartilhar/salvar; no PC, o arquivo baixa direto.</p>
+<p class="muted">A exportação gera as abas Resumo, Itens, Parcelas, Por mês, Impactos e Cadastro. No celular, use a folha de compartilhar/salvar; no PC, o arquivo baixa direto.</p>
 </section>
 
 <section class="card">
@@ -93,6 +108,7 @@ th{color:var(--muted);font-weight:600}
 <div><label for="pfSupplier">Fornecedor</label><input id="pfSupplier" list="supplierDatalist" type="text" placeholder="Digite para filtrar a lista"><datalist id="supplierDatalist"></datalist></div>
 <div><label for="pfCode">Código</label><input id="pfCode" type="text" placeholder="Ex.: 05260000"></div>
 </div>
+<div id="pfCatalogHint" class="muted"></div>
 <label for="pfDesc">Descrição</label>
 <input id="pfDesc" type="text" placeholder="Ex.: SUPORTE DE BALANÇO">
 <div class="row">
@@ -154,6 +170,11 @@ th{color:var(--muted);font-weight:600}
 <p class="muted">Lance a mesma fase em um ou vários produtos de uma vez. O cálculo usa o custo atual de cada produto.</p>
 <label>Produtos</label>
 <div class="checklist" id="adjProducts"></div>
+<div class="row" style="margin-top:10px">
+<div><label for="catLookup">Adicionar produto do cadastro por código</label><input id="catLookup" type="text" placeholder="Digite o código e clique em Adicionar"></div>
+<div class="narrow"><label>&nbsp;</label><button id="catLookupBtn" type="button" class="ghost">Adicionar do cadastro</button></div>
+</div>
+<div id="catLookupHint" class="muted"></div>
 <div class="row">
 <div><label for="adjMonth">Mês de referência</label><input id="adjMonth" type="month"></div>
 <div><label for="adjKind">Jeito de lançar</label>
@@ -193,6 +214,60 @@ th{color:var(--muted);font-weight:600}
 <tbody id="monthTable"></tbody>
 </table>
 </section>
+</div>
+<div id="viewProdutos" class="hidden">
+<section class="card">
+<h2>Produtos cadastrados (<span id="catalogCount">0</span>)</h2>
+<p class="muted">Suba a planilha de produtos (comparativo). A leitura usa só código, descrição, situação e custo seco. Uma prévia aparece antes de salvar; subir de novo atualiza os produtos sem duplicar.</p>
+<label for="catalogFile">Arquivo Excel (.xlsx) da planilha de produtos</label>
+<input id="catalogFile" type="file" accept=".xlsx,.xls">
+<div id="catalogWarnings" style="margin-top:10px"></div>
+<div id="catalogPreview" style="margin-top:10px"></div>
+<div class="row hidden" id="catalogActions" style="margin-top:12px">
+<button id="saveCatalogBtn" type="button">Salvar cadastro</button>
+<button id="cancelCatalogBtn" type="button" class="ghost">Descartar prévia</button>
+</div>
+</section>
+<section class="card">
+<h2>Cadastrar produto manualmente</h2>
+<div class="row">
+<div><label for="catCode">Código</label><input id="catCode" type="text" placeholder="Ex.: 00111006"></div>
+<div><label for="catSeco">Custo seco (R$)</label><input id="catSeco" type="text" inputmode="decimal" placeholder="Ex.: 1.041,54"></div>
+<div><label for="catSit">Situação</label><input id="catSit" type="text" placeholder="Ex.: ATIVO"></div>
+</div>
+<label for="catDesc">Descrição</label>
+<input id="catDesc" type="text" placeholder="Ex.: APARADOR TUNISIA">
+<div class="row" style="margin-top:12px">
+<button id="saveCatalogManualBtn" type="button">Salvar no cadastro</button>
+</div>
+</section>
+<section class="card">
+<h2>Lista de produtos</h2>
+<div class="row">
+<div><label for="catSearch">Buscar</label><input id="catSearch" type="search" placeholder="Código ou descrição..."></div>
+<div><label for="catSitFilter">Situação</label><select id="catSitFilter"><option value="">Todas</option></select></div>
+</div>
+<div id="catalogList" style="margin-top:12px"></div>
+<div class="pager" id="catalogPager"></div>
+</section>
+</div>
+<div id="viewImpactos" class="hidden">
+<section class="card">
+<h2>Impactos</h2>
+<div class="grid">
+<div class="stat"><b id="impPhases">0</b><span>Fases</span></div>
+<div class="stat"><b id="impIncrease">R$ 0,00</b><span>Aumento total das fases</span></div>
+<div class="stat"><b id="impBase">R$ 0,00</b><span>Custo seco total</span></div>
+</div>
+<div class="row" style="margin-top:12px">
+<div><label for="impSearch">Buscar</label><input id="impSearch" type="search" placeholder="Código, descrição ou fornecedor..."></div>
+<div><label for="impSupplierFilter">Fornecedor</label><select id="impSupplierFilter"><option value="">Todos</option></select></div>
+</div>
+<div id="impactList" style="margin-top:12px"></div>
+<div class="pager" id="impactPager"></div>
+<p class="muted">% de impacto = aumento da fase dividido pelo custo seco do produto.</p>
+</section>
+</div>
 </main>
 <div id="toast"></div>
 <script>
@@ -204,6 +279,7 @@ const SEED_SUPPLIERS = ["A Z INDUSTRIA E COMERCIO EIRELLI","AC METAIS","Alexandr
 function seedState(){
   return {
     suppliers: SEED_SUPPLIERS.slice(),
+    catalog: [],
     products: [{
       id: "seed-1", code: "01134029", description: "Reajuste",
       supplier: "JF METALURGICA - MULTYMETAL", baseCost: 620.87,
@@ -223,11 +299,16 @@ function loadState(){
     const s = JSON.parse(raw);
     if(!Array.isArray(s.suppliers)) s.suppliers = [];
     if(!Array.isArray(s.products)) s.products = [];
+    if(!Array.isArray(s.catalog)) s.catalog = [];
     for(const name of SEED_SUPPLIERS){ if(!s.suppliers.some((x)=>norm(x)===norm(name))) s.suppliers.push(name); }
     return s;
   }catch(e){ return seedState(); }
 }
 let state = loadState();
+let catalogLines = [];
+let catalogPage = 1;
+let impactPage = 1;
+const CATALOG_PAGE_SIZE = 20;
 function saveState(){
   try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
   catch(e){ toast("Não foi possível salvar: armazenamento do navegador cheio. Remova fotos grandes."); }
@@ -273,6 +354,167 @@ function productTotals(p){
   return { final: base, totalIncrease, rows };
 }
 function isOverdue(ph){ return ph.status==="pendente" && ph.month < todayKey(); }
+function findCatalog(code){ const k = codeKey(code); return state.catalog.find((c)=>codeKey(c.code)===k) || null; }
+function impactRows(){
+  const rows = [];
+  for(const p of state.products){
+    const base = Number(p.baseCost)||0;
+    for(const r of productTotals(p).rows){
+      rows.push({ product: p, phase: r.phase, base, increase: r.calc.increase, pct: base ? (r.calc.increase/base)*100 : 0, after: r.calc.after });
+    }
+  }
+  return rows.sort((a,b)=> a.phase.month===b.phase.month ? String(a.product.code).localeCompare(String(b.product.code)) : (a.phase.month<b.phase.month?-1:1));
+}
+function pagerHtml(total, current, pagerId){
+  const pages = Math.max(1, Math.ceil(total/CATALOG_PAGE_SIZE));
+  current = Math.min(Math.max(1, current), pages);
+  const wanted = new Set([1, pages, current-2, current-1, current, current+1, current+2]);
+  const nums = Array.from(wanted).filter((n)=>n>=1 && n<=pages).sort((a,b)=>a-b);
+  let html = '<button type="button" data-pager="'+pagerId+'" data-page="'+(current-1)+'"'+(current<=1?" disabled":"")+'>Anterior</button>';
+  let prev = 0;
+  for(const n of nums){ if(n-prev>1) html += "<span>…</span>"; html += '<button type="button" data-pager="'+pagerId+'" data-page="'+n+'"'+(n===current?' class="active"':"")+">"+n+"</button>"; prev = n; }
+  html += '<button type="button" data-pager="'+pagerId+'" data-page="'+(current+1)+'"'+(current>=pages?" disabled":"")+'>Próxima</button>';
+  html += "<span>Página "+current+" de "+pages+" · "+total+" item(ns)</span>";
+  return html;
+}
+function classifyCatalogHeader(h){
+  const n = norm(h);
+  if(!n) return "ignore";
+  if(n.indexOf("cod")===0 || n.indexOf("codigo")>=0) return "code";
+  if(n.indexOf("desc")>=0) return "description";
+  if(n.indexOf("situacao")>=0) return "situacao";
+  if(n.indexOf("seco")>=0) return "seco";
+  return "ignore";
+}
+function parseCatalogRows(rows){
+  const warnings = [];
+  let headerIdx = -1, cols = null;
+  for(let i=0;i<Math.min(rows.length,15);i++){
+    const row = rows[i]||[];
+    const cls = row.map((c)=>classifyCatalogHeader(c));
+    const types = new Set(cls.filter((c)=>c!=="ignore"));
+    if(types.size>=3 && cls.indexOf("code")>=0){ headerIdx=i; cols=cls; break; }
+  }
+  if(headerIdx<0 && rows.length && (rows[0]||[]).length>=16){
+    headerIdx=0;
+    cols=(rows[0]||[]).map((c,idx)=> idx===2?"code":idx===3?"description":idx===4?"situacao":idx===15?"seco":"ignore");
+  }
+  if(headerIdx<0) return { found:false, lines:[], warnings:["Cabeçalho da planilha de produtos não identificado. Use as colunas código, descrição, situação e custo seco."] };
+  const headerNorm = (rows[headerIdx]||[]).map((c)=>norm(c));
+  const lines = []; const seen = new Set(); let dupes=0, noSeco=0, noCode=0;
+  for(let i=headerIdx+1;i<rows.length;i++){
+    const row = rows[i]||[];
+    const cells = row.map((c)=> c==null ? "" : String(c).trim());
+    if(cells.every((c)=>!c)) continue;
+    if(norm(cells[0]).indexOf("total")===0) continue;
+    if(cells.map((c)=>norm(c)).join("|")===headerNorm.join("|")) continue;
+    const get = (type)=>{ const idx = cols.findIndex((c)=>c===type); return idx>=0 ? row[idx] : null; };
+    const rawCode = get("code");
+    const code = rawCode==null ? "" : String(rawCode).trim();
+    if(!code){ noCode++; continue; }
+    const k = codeKey(code);
+    if(seen.has(k)){ dupes++; continue; }
+    seen.add(k);
+    const seco = parseMoney(get("seco"));
+    if(seco==null){ noSeco++; continue; }
+    lines.push({ code, description: String(get("description")||"").trim(), situacao: String(get("situacao")||"").trim(), seco });
+  }
+  if(dupes) warnings.push(dupes+" linha(s) com código repetido foram ignoradas.");
+  if(noSeco) warnings.push(noSeco+" linha(s) sem custo seco foram ignoradas.");
+  if(noCode) warnings.push(noCode+" linha(s) sem código foram ignoradas.");
+  return { found:true, lines, warnings };
+}
+function parseCatalogWorkbook(wb){
+  for(const sheetName of wb.SheetNames){
+    const ws = wb.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
+    const parsed = parseCatalogRows(rows);
+    if(parsed.found) return parsed;
+  }
+  return { found:false, lines:[], warnings:["Nenhuma aba com cabeçalho de produtos foi entendida no arquivo."] };
+}
+function handleCatalogFile(file){
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (e)=>{
+    try{
+      const wb = XLSX.read(e.target.result, { type: "array", cellDates: true });
+      const parsed = parseCatalogWorkbook(wb);
+      catalogLines = parsed.lines;
+      renderCatalogPreview(parsed.warnings);
+    }catch(err){ toast("Não foi possível ler o arquivo. Verifique se é um .xlsx válido."); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+function renderCatalogPreview(warnings){
+  $("catalogWarnings").innerHTML = warnings.length ? '<div class="warnbox">'+escapeHtml(warnings.join("\n"))+"</div>" : "";
+  if(!catalogLines.length){ $("catalogPreview").innerHTML = '<p class="muted">Nenhum produto para cadastrar.</p>'; $("catalogActions").classList.add("hidden"); return; }
+  const sample = catalogLines.slice(0,20);
+  $("catalogPreview").innerHTML = "<p><b>"+catalogLines.length+"</b> produto(s) na prévia. Confira as primeiras linhas antes de salvar.</p><table><thead><tr><th>Código</th><th>Descrição</th><th>Situação</th><th>Custo seco</th></tr></thead><tbody>"
+    + sample.map((ln)=>"<tr><td>"+escapeHtml(ln.code)+"</td><td>"+escapeHtml(ln.description)+"</td><td>"+escapeHtml(ln.situacao)+"</td><td>"+fmtBRL(ln.seco)+"</td></tr>").join("")
+    + "</tbody></table>";
+  $("catalogActions").classList.remove("hidden");
+}
+function saveCatalog(){
+  let created=0, updated=0;
+  for(const ln of catalogLines){
+    const ex = findCatalog(ln.code);
+    if(ex){ ex.description=ln.description; ex.situacao=ln.situacao; ex.seco=ln.seco; updated++; }
+    else { state.catalog.push({ code: ln.code, description: ln.description, situacao: ln.situacao, seco: ln.seco }); created++; }
+  }
+  saveState(); catalogLines=[]; $("catalogPreview").innerHTML=""; $("catalogWarnings").innerHTML=""; $("catalogActions").classList.add("hidden"); $("catalogFile").value=""; catalogPage=1; renderCatalog(); renderAll();
+  toast("Cadastro salvo: "+created+" produto(s) novo(s), "+updated+" atualizado(s).");
+}
+function renderCatalog(){
+  const q = norm($("catSearch").value), sit = $("catSitFilter").value;
+  const sitSel = $("catSitFilter"), curSit = sitSel.value;
+  const sits = Array.from(new Set(state.catalog.map((c)=>c.situacao).filter(Boolean))).sort((a,b)=>norm(a).localeCompare(norm(b)));
+  sitSel.innerHTML = '<option value="">Todas</option>' + sits.map((s)=>'<option value="'+escapeHtml(s)+'">'+escapeHtml(s)+"</option>").join("");
+  sitSel.value = curSit;
+  const filtered = state.catalog.filter((c)=> (!sit || c.situacao===sit) && (!q || norm(c.code+" "+c.description).indexOf(q)>=0));
+  const sorted = filtered.slice().sort((a,b)=> String(a.code).localeCompare(String(b.code)));
+  $("catalogCount").textContent = state.catalog.length;
+  const pages = Math.max(1, Math.ceil(sorted.length/CATALOG_PAGE_SIZE));
+  catalogPage = Math.min(Math.max(1, catalogPage), pages);
+  const slice = sorted.slice((catalogPage-1)*CATALOG_PAGE_SIZE, catalogPage*CATALOG_PAGE_SIZE);
+  if(!slice.length){ $("catalogList").innerHTML = '<p class="muted">Nenhum produto no cadastro com esse filtro. Suba a planilha de produtos acima.</p>'; }
+  else {
+    $("catalogList").innerHTML = "<table><thead><tr><th>Código</th><th>Descrição</th><th>Situação</th><th>Custo seco</th><th></th></tr></thead><tbody>"
+      + slice.map((c)=>"<tr><td>"+escapeHtml(c.code)+"</td><td>"+escapeHtml(c.description)+"</td><td>"+escapeHtml(c.situacao)+"</td><td>"+fmtBRL(c.seco)+'</td><td><button type="button" class="small ghost" data-catalog-goto="'+escapeHtml(c.code)+'">Ver reajustes</button></td></tr>').join("")
+      + "</tbody></table>";
+  }
+  $("catalogPager").innerHTML = pagerHtml(sorted.length, catalogPage, "catalog");
+}
+function renderImpacts(){
+  const q = norm($("impSearch").value), sup = $("impSupplierFilter").value;
+  const sel = $("impSupplierFilter"), cur = sel.value;
+  sel.innerHTML = '<option value="">Todos</option>' + state.suppliers.map((n)=>'<option value="'+escapeHtml(n)+'">'+escapeHtml(n)+"</option>").join("");
+  sel.value = cur;
+  const rows = impactRows().filter((r)=> (!sup || r.product.supplier===sup) && (!q || norm(r.product.code+" "+r.product.description+" "+r.product.supplier).indexOf(q)>=0));
+  let totalIncrease=0, totalBase=0; const seenBase = new Set();
+  for(const r of rows){ totalIncrease += r.increase; if(!seenBase.has(r.product.id)){ seenBase.add(r.product.id); totalBase += r.base; } }
+  $("impPhases").textContent = rows.length;
+  $("impIncrease").textContent = fmtBRL(totalIncrease);
+  $("impBase").textContent = fmtBRL(totalBase);
+  const pages = Math.max(1, Math.ceil(rows.length/CATALOG_PAGE_SIZE));
+  impactPage = Math.min(Math.max(1, impactPage), pages);
+  const slice = rows.slice((impactPage-1)*CATALOG_PAGE_SIZE, impactPage*CATALOG_PAGE_SIZE);
+  if(!slice.length){ $("impactList").innerHTML = '<p class="muted">Sem fases com esse filtro.</p>'; }
+  else {
+    $("impactList").innerHTML = "<table><thead><tr><th>Produto</th><th>Fornecedor</th><th>Mês</th><th>Custo seco</th><th>Aumento</th><th>% de impacto</th><th>Custo após</th></tr></thead><tbody>"
+      + slice.map((r)=>"<tr><td>"+escapeHtml(r.product.code)+" — "+escapeHtml(r.product.description)+"</td><td>"+escapeHtml(r.product.supplier)+"</td><td>"+escapeHtml(fmtMonth(r.phase.month))+"</td><td>"+fmtBRL(r.base)+"</td><td>"+fmtBRL(r.increase)+"</td><td>"+fmtPct(r.pct)+"</td><td>"+fmtBRL(r.after)+"</td></tr>").join("")
+      + "</tbody></table>";
+  }
+  $("impactPager").innerHTML = pagerHtml(rows.length, impactPage, "impact");
+}
+function showView(name){
+  $("viewReajustes").classList.toggle("hidden", name!=="reajustes");
+  $("viewProdutos").classList.toggle("hidden", name!=="produtos");
+  $("viewImpactos").classList.toggle("hidden", name!=="impactos");
+  $("viewReajustesBtn").classList.toggle("active", name=="reajustes");
+  $("viewProdutosBtn").classList.toggle("active", name=="produtos");
+  $("viewImpactosBtn").classList.toggle("active", name=="impactos");
+}
 function renderSuppliers(){
   const q = norm($("supplierFilter").value);
   const list = state.suppliers.filter((n)=>!q || norm(n).indexOf(q)>=0);
@@ -345,7 +587,7 @@ function renderMonthTable(){
 function renderAdjProducts(){
   $("adjProducts").innerHTML = state.products.map((p)=>'<label><input type="checkbox" class="adj-check" value="'+p.id+'"> '+escapeHtml(p.code||"—")+" — "+escapeHtml(p.description||"")+' <span class="muted">('+escapeHtml(p.supplier||"")+" · atual "+fmtBRL(p.baseCost)+")</span></label>").join("") || '<span class="muted">Nenhum produto cadastrado.</span>';
 }
-function renderAll(){ renderSuppliers(); renderSummary(); renderProducts(); renderMonthTable(); renderAdjProducts(); }
+function renderAll(){ renderSuppliers(); renderSummary(); renderProducts(); renderMonthTable(); renderAdjProducts(); renderCatalog(); renderImpacts(); }
 let pendingPhoto = null;
 function computeBaseBefore(p, month, excludeId, seq){
   let base = Number(p.baseCost)||0;
@@ -601,10 +843,11 @@ function parseRows(rows){
   return { found:true, lines, warnings };
 }
 function renderImportPreview(warnings){
+  importLines.forEach((ln)=>{ const cat=findCatalog(ln.code); if(cat){ ln.catalogSeco=cat.seco; } });
   $("importWarnings").innerHTML = warnings.length ? '<div class="warnbox">'+escapeHtml(warnings.join("\n"))+"</div>" : "";
   if(!importLines.length){ $("importPreview").innerHTML = '<p class="muted">Nenhuma linha para importar.</p>'; $("importActions").classList.add("hidden"); return; }
   $("importPreview").innerHTML = "<table><thead><tr><th></th><th>Código</th><th>Descrição</th><th>Fornecedor</th><th>Mês</th><th>Jeito</th><th>Valor</th><th>Custo atual</th></tr></thead><tbody>"
-    + importLines.map((ln,idx)=>"<tr><td><input type='checkbox' class='imp-check' data-idx='"+idx+"'"+(ln.include?" checked":"")+"'></td><td>"+escapeHtml(ln.code)+"</td><td>"+escapeHtml(ln.description)+"</td><td>"+escapeHtml(ln.supplier)+"</td><td>"+escapeHtml(fmtMonth(ln.month))+"</td><td>"+escapeHtml(kindLabel(ln.kind))+"</td><td><input type='text' class='imp-value' data-idx='"+idx+"' value='"+escapeHtml(String(ln.value).replace(".",","))+"' style='width:110px'></td><td>"+(ln.baseCost==null?"—":fmtBRL(ln.baseCost))+"</td></tr>").join("")
+    + importLines.map((ln,idx)=>"<tr><td><input type='checkbox' class='imp-check' data-idx='"+idx+"'"+(ln.include?" checked":"")+"'></td><td>"+escapeHtml(ln.code)+"</td><td>"+escapeHtml(ln.description)+"</td><td>"+escapeHtml(ln.supplier)+"</td><td>"+escapeHtml(fmtMonth(ln.month))+"</td><td>"+escapeHtml(kindLabel(ln.kind))+"</td><td><input type='text' class='imp-value' data-idx='"+idx+"' value='"+escapeHtml(String(ln.value).replace(".",","))+"' style='width:110px'></td><td>"+((ln.catalogSeco!=null?ln.catalogSeco:ln.baseCost)==null?"—":fmtBRL(ln.catalogSeco!=null?ln.catalogSeco:ln.baseCost))+"</td></tr>").join("")
     + "</tbody></table><p class='muted'>Confira e corrija os valores antes de salvar. Produtos já cadastrados com o mesmo código são reaproveitados e fases já lançadas no mesmo mês não são duplicadas.</p>";
   $("importActions").classList.remove("hidden");
 }
@@ -618,10 +861,12 @@ function saveImport(){
     const group = byCode[key].sort((a,b)=>a.month<b.month?-1:1);
     const first = group[0];
     let p = state.products.find((x)=>codeKey(x.code)===key);
-    if(p){ reused++; }
+    const cat = findCatalog(first.code);
+    if(p){ reused++; if(cat && !p.description) p.description = cat.description; }
     else {
-      if(first.baseCost==null){ skippedNoBase += group.length; continue; }
-      p = { id: uid(), code: first.code, description: first.description, supplier: first.supplier, baseCost: first.baseCost, notes: "", photo: null, phases: [] };
+      const baseCost = cat ? cat.seco : first.baseCost;
+      if(baseCost==null){ skippedNoBase += group.length; continue; }
+      p = { id: uid(), code: first.code, description: cat ? cat.description : first.description, supplier: first.supplier, baseCost, notes: "", photo: null, phases: [] };
       state.products.push(p); created++;
     }
     if(!state.suppliers.some((x)=>norm(x)===norm(p.supplier))) state.suppliers.push(p.supplier);
@@ -662,11 +907,15 @@ function exportExcel(){
   const summaryRows = [["Controle de Reajustes de Fornecedores"],["Gerado em", stamp],[],["Fornecedores", state.suppliers.length],["Produtos", state.products.length],["Fases", totalPhases],["Fases pendentes", pending],["Fases vencidas", overdue],["Aumento total (R$)", Number(totalIncrease.toFixed(2))],["Custo atual total (R$)", Number(totalBase.toFixed(2))],["Custo final total (R$)", Number(totalFinal.toFixed(2))]];
   const monthRows = [["Mês","Fases","Aumento total (R$)","Pendentes","Aplicadas"]];
   for(const k of Object.keys(byMonth).sort()) monthRows.push([fmtMonth(k), byMonth[k].phases, Number(byMonth[k].increase.toFixed(2)), byMonth[k].pending, byMonth[k].applied]);
+  const impactExportRows = impactRows().map((r)=>[r.product.supplier, r.product.code, r.product.description, fmtMonth(r.phase.month), Number(r.base.toFixed(2)), Number(r.increase.toFixed(2)), Number(r.pct.toFixed(3)), Number(r.after.toFixed(2)), r.phase.status]);
+  const catalogExportRows = [["Código","Descrição","Situação","Custo seco (R$)"]].concat(state.catalog.slice().sort((a,b)=>String(a.code).localeCompare(String(b.code))).map((c)=>[c.code, c.description, c.situacao, Number(Number(c.seco).toFixed(2))]));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows), "Resumo");
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(itemRows), "Itens");
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(phaseRows), "Parcelas");
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(monthRows), "Por mês");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Fornecedor","Código","Descrição","Mês de referência","Custo seco (R$)","Aumento (R$)","% de impacto","Custo após a fase (R$)","Situação"]].concat(impactExportRows)), "Impactos");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(catalogExportRows), "Cadastro");
   const fname = "controle-reajustes-"+now.getFullYear()+String(now.getMonth()+1).padStart(2,"0")+String(now.getDate()).padStart(2,"0")+".xlsx";
   XLSX.writeFile(wb, fname);
   toast("Planilha gerada: "+fname);
@@ -701,6 +950,58 @@ $("uploadFile").addEventListener("change", (e)=>{ const f = e.target.files && e.
 $("saveImportBtn").addEventListener("click", saveImport);
 $("cancelImportBtn").addEventListener("click", ()=>{ importLines=[]; $("importPreview").innerHTML=""; $("importWarnings").innerHTML=""; $("importActions").classList.add("hidden"); $("uploadFile").value=""; });
 $("exportBtn").addEventListener("click", exportExcel);
+$("viewReajustesBtn").addEventListener("click", ()=>showView("reajustes"));
+$("viewProdutosBtn").addEventListener("click", ()=>showView("produtos"));
+$("viewImpactosBtn").addEventListener("click", ()=>showView("impactos"));
+$("catalogFile").addEventListener("change", (e)=>{ const f = e.target.files && e.target.files[0]; if(f) handleCatalogFile(f); });
+$("saveCatalogBtn").addEventListener("click", saveCatalog);
+$("cancelCatalogBtn").addEventListener("click", ()=>{ catalogLines=[]; $("catalogPreview").innerHTML=""; $("catalogWarnings").innerHTML=""; $("catalogActions").classList.add("hidden"); $("catalogFile").value=""; });
+$("catSearch").addEventListener("input", ()=>{ catalogPage=1; renderCatalog(); });
+$("catSitFilter").addEventListener("change", ()=>{ catalogPage=1; renderCatalog(); });
+$("saveCatalogManualBtn").addEventListener("click", ()=>{
+  const code = $("catCode").value.trim(), seco = parseMoney($("catSeco").value);
+  if(!code){ toast("Informe o código."); return; }
+  if(seco==null){ toast("Informe o custo seco."); return; }
+  const ex = findCatalog(code);
+  const rec = { code, description: $("catDesc").value.trim(), situacao: $("catSit").value.trim(), seco };
+  if(ex) Object.assign(ex, rec); else state.catalog.push(rec);
+  saveState(); renderCatalog(); $("catCode").value=""; $("catDesc").value=""; $("catSit").value=""; $("catSeco").value=""; toast("Produto salvo no cadastro.");
+});
+$("catalogList").addEventListener("click", (ev)=>{
+  const btn = ev.target.closest("button[data-catalog-goto]"); if(!btn) return;
+  $("productSearch").value = btn.getAttribute("data-catalog-goto"); showView("reajustes"); renderProducts();
+});
+$("impSearch").addEventListener("input", ()=>{ impactPage=1; renderImpacts(); });
+$("impSupplierFilter").addEventListener("change", ()=>{ impactPage=1; renderImpacts(); });
+document.addEventListener("click", (ev)=>{
+  const btn = ev.target.closest("button[data-pager]"); if(!btn) return;
+  const page = Number(btn.getAttribute("data-page"));
+  if(btn.getAttribute("data-pager")==="catalog"){ catalogPage=page; renderCatalog(); }
+  else { impactPage=page; renderImpacts(); }
+});
+$("pfCode").addEventListener("change", ()=>{
+  const cat = findCatalog($("pfCode").value);
+  if(cat){
+    if(!$("pfDesc").value.trim()) $("pfDesc").value = cat.description;
+    if(parseMoney($("pfCost").value)==null) $("pfCost").value = String(cat.seco).replace(".",",");
+    $("pfCatalogHint").textContent = "Encontrado no cadastro: "+cat.description+" · situação "+(cat.situacao||"—")+" · custo seco "+fmtBRL(cat.seco)+".";
+  } else { $("pfCatalogHint").textContent=""; }
+});
+$("catLookupBtn").addEventListener("click", ()=>{
+  const code = $("catLookup").value.trim();
+  const cat = findCatalog(code);
+  if(!cat){ $("catLookupHint").textContent = "Código não encontrado no cadastro."; return; }
+  let p = state.products.find((x)=>codeKey(x.code)===codeKey(code));
+  if(!p){
+    p = { id: uid(), code: cat.code, description: cat.description, supplier: "", baseCost: cat.seco, notes: "Do cadastro de produtos", photo: null, phases: [] };
+    state.products.push(p); saveState();
+  }
+  renderAll();
+  const chk = document.querySelector('.adj-check[value="'+p.id+'"]');
+  if(chk) chk.checked = true;
+  updateAdjPreview();
+  $("catLookupHint").textContent = "Produto "+cat.code+" — "+cat.description+" adicionado à lista de reajuste.";
+});
 $("phaseFormCard").classList.add("hidden");
 $("adjMonth").value = todayKey();
 renderAll();
