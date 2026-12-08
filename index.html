@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle de Reajustes de Fornecedores</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#1c2530;--muted:#667085;--line:#e4e7ec;--accent:#0e6b4f;--accent2:#e6f4ef;--warn:#b54708;--warnbg:#fffaeb;--bad:#b42318;--badbg:#fef3f2}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--accent);color:#fff;padding:20px 16px}
+header h1{margin:0 0 4px;font-size:22px}
+header p{margin:0;opacity:.9;font-size:14px}
+main{max-width:1080px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.card h2{margin:0 0 12px;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:12px}
+.stat b{display:block;font-size:22px}
+.stat span{color:var(--muted);font-size:13px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:15px;background:#fff;color:var(--ink)}
+textarea{resize:vertical;min-height:56px}
+button{cursor:pointer;border:0;border-radius:8px;padding:10px 14px;font-size:15px;background:var(--accent);color:#fff}
+button.ghost{background:#eef2f1;color:var(--ink)}
+button.danger{background:var(--bad)}
+button.small{padding:6px 10px;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1}
+.row .narrow{flex:0 0 auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}
+.overdue{background:var(--badbg)}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;background:var(--accent2);color:var(--accent)}
+.badge.pending{background:var(--warnbg);color:var(--warn)}
+.badge.overdue{background:var(--badbg);color:var(--bad)}
+.thumb{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.bigimg{max-width:280px;border-radius:10px;border:1px solid var(--line)}
+.suppliers{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px}
+.suppliers div{padding:5px 6px;border-bottom:1px solid #f2f4f7}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs button{background:#eef2f1;color:var(--ink)}
+.tabs button.active{background:var(--accent);color:#fff}
+.hidden{display:none!important}
+.muted{color:var(--muted);font-size:13px}
+.warnbox{background:var(--warnbg);border:1px solid #fedf89;border-radius:8px;padding:10px;font-size:14px;white-space:pre-line}
+.phase{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:#101828;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;display:none;z-index:50}
+.checklist{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px}
+.checklist label{display:flex;gap:8px;align-items:center;margin:6px 0;color:var(--ink);font-size:14px}
+.checklist input{width:auto}
+</style>
+</head>
+<body>
+<header>
+<h1>Controle de Reajustes de Fornecedores</h1>
+<p>Produtos, fases de reajuste com data de referência, três jeitos de lançar o aumento e exportação em Excel. Os dados ficam salvos neste navegador.</p>
+</header>
+<main>
+<section class="card">
+<h2>Resumo</h2>
+<div class="grid">
+<div class="stat"><b id="sumProducts">0</b><span>Produtos</span></div>
+<div class="stat"><b id="sumPhases">0</b><span>Fases</span></div>
+<div class="stat"><b id="sumPending">0</b><span>Fases pendentes</span></div>
+<div class="stat"><b id="sumOverdue">0</b><span>Fases vencidas</span></div>
+<div class="stat"><b id="sumIncrease">R$ 0,00</b><span>Aumento total das fases</span></div>
+</div>
+<div class="row" style="margin-top:12px">
+<button id="exportBtn" type="button">Exportar planilha Excel</button>
+<button id="newProductBtn" type="button" class="ghost">Novo produto</button>
+</div>
+<p class="muted">A exportação gera as abas Resumo, Itens, Parcelas e Por mês. No celular, use a folha de compartilhar/salvar; no PC, o arquivo baixa direto.</p>
+</section>
+
+<section class="card">
+<h2>Fornecedores (<span id="supplierCount">0</span>)</h2>
+<label for="supplierFilter">Buscar fornecedor</label>
+<input id="supplierFilter" type="search" placeholder="Digite o nome para filtrar...">
+<div class="suppliers" id="supplierList" style="margin-top:10px"></div>
+<div class="row">
+<div><label for="newSupplierName">Cadastrar novo fornecedor</label><input id="newSupplierName" type="text" placeholder="Nome do fornecedor"></div>
+<div class="narrow"><label>&nbsp;</label><button id="addSupplierBtn" type="button">Cadastrar</button></div>
+</div>
+</section>
+
+<section class="card" id="productFormCard">
+<h2 id="productFormTitle">Novo produto</h2>
+<input type="hidden" id="pfId">
+<div class="row">
+<div><label for="pfSupplier">Fornecedor</label><input id="pfSupplier" list="supplierDatalist" type="text" placeholder="Digite para filtrar a lista"><datalist id="supplierDatalist"></datalist></div>
+<div><label for="pfCode">Código</label><input id="pfCode" type="text" placeholder="Ex.: 05260000"></div>
+</div>
+<label for="pfDesc">Descrição</label>
+<input id="pfDesc" type="text" placeholder="Ex.: SUPORTE DE BALANÇO">
+<div class="row">
+<div><label for="pfCost">Custo seco atual (R$)</label><input id="pfCost" type="text" inputmode="decimal" placeholder="Ex.: 600,00"></div>
+<div><label for="pfPhoto">Foto do produto</label><input id="pfPhoto" type="file" accept="image/*"></div>
+</div>
+<div id="pfPhotoPreview"></div>
+<label for="pfNotes">Observações</label>
+<textarea id="pfNotes"></textarea>
+<div class="row" style="margin-top:12px">
+<button id="saveProductBtn" type="button">Salvar produto</button>
+<button id="cancelProductBtn" type="button" class="ghost">Cancelar</button>
+</div>
+<p class="muted">Reajustes são fases dentro do produto. Não há unidade de medida.</p>
+</section>
+
+<section class="card">
+<h2>Produtos</h2>
+<div class="row">
+<div><label for="productSearch">Buscar</label><input id="productSearch" type="search" placeholder="Código, descrição ou fornecedor..."></div>
+<div><label for="productSupplierFilter">Fornecedor</label><select id="productSupplierFilter"><option value="">Todos</option></select></div>
+<div><label for="productSort">Ordenar por</label><select id="productSort"><option value="code">Código</option><option value="description">Descrição</option><option value="supplier">Fornecedor</option><option value="final">Custo final</option></select></div>
+</div>
+<div id="productList" style="margin-top:12px"></div>
+</section>
+
+<section class="card" id="phaseFormCard">
+<h2 id="phaseFormTitle">Nova fase</h2>
+<input type="hidden" id="phId">
+<input type="hidden" id="phProductId">
+<div class="row">
+<div><label for="phMonth">Mês de referência</label><input id="phMonth" type="month"></div>
+<div><label for="phKind">Jeito de lançar o aumento</label>
+<select id="phKind">
+<option value="fixed">Valor do aumento (R$)</option>
+<option value="target">Custo atual e custo final</option>
+<option value="percent">Porcentagem (%)</option>
+</select></div>
+<div><label for="phValue">Valor</label><input id="phValue" type="text" inputmode="decimal" placeholder="Ex.: 100,00 ou 16,667"></div>
+</div>
+<div id="phCalcPreview" class="muted" style="margin-top:8px"></div>
+<div class="row">
+<div><label for="phStatus">Situação</label><select id="phStatus"><option value="pendente">Pendente</option><option value="aplicado">Aplicado</option></select></div>
+<div><label for="phNotes">Observações</label><input id="phNotes" type="text"></div>
+</div>
+<div class="row" style="margin-top:12px">
+<button id="savePhaseBtn" type="button">Salvar fase</button>
+<button id="cancelPhaseBtn" type="button" class="ghost">Cancelar</button>
+</div>
+</section>
+
+<section class="card">
+<h2>Novo reajuste</h2>
+<div class="tabs">
+<button id="tabManualBtn" type="button" class="active">Lançar manualmente</button>
+<button id="tabUploadBtn" type="button">Subir arquivo Excel</button>
+</div>
+<div id="tabManual">
+<p class="muted">Lance a mesma fase em um ou vários produtos de uma vez. O cálculo usa o custo atual de cada produto.</p>
+<label>Produtos</label>
+<div class="checklist" id="adjProducts"></div>
+<div class="row">
+<div><label for="adjMonth">Mês de referência</label><input id="adjMonth" type="month"></div>
+<div><label for="adjKind">Jeito de lançar</label>
+<select id="adjKind">
+<option value="fixed">Valor do aumento (R$)</option>
+<option value="target">Custo atual e custo final</option>
+<option value="percent">Porcentagem (%)</option>
+</select></div>
+<div><label for="adjValue">Valor</label><input id="adjValue" type="text" inputmode="decimal" placeholder="Ex.: 100,00 ou 16,667"></div>
+</div>
+<div class="row">
+<div><label for="adjStatus">Situação</label><select id="adjStatus"><option value="pendente">Pendente</option><option value="aplicado">Aplicado</option></select></div>
+<div><label for="adjNotes">Observações</label><input id="adjNotes" type="text"></div>
+</div>
+<div id="adjPreview" style="margin-top:10px"></div>
+<div class="row" style="margin-top:12px">
+<button id="saveAdjBtn" type="button">Salvar reajuste</button>
+</div>
+</div>
+<div id="tabUpload" class="hidden">
+<p class="muted">O arquivo não precisa ter um padrão fixo. A leitura identifica código, descrição, fornecedor e custo em qualquer ordem, trata colunas de data como out/26 e fev/27 como fases, ignora linhas vazias e de totais e mostra uma prévia para conferir antes de salvar. Para fases em %, o cabeçalho da coluna deve indicar %.</p>
+<label for="uploadFile">Arquivo Excel (.xlsx)</label>
+<input id="uploadFile" type="file" accept=".xlsx,.xls">
+<div id="importWarnings" style="margin-top:10px"></div>
+<div id="importPreview" style="margin-top:10px"></div>
+<div class="row hidden" id="importActions" style="margin-top:12px">
+<button id="saveImportBtn" type="button">Salvar importação</button>
+<button id="cancelImportBtn" type="button" class="ghost">Descartar prévia</button>
+</div>
+</div>
+</section>
+
+<section class="card">
+<h2>Por mês</h2>
+<table>
+<thead><tr><th>Mês</th><th>Fases</th><th>Aumento total</th><th>Pendentes</th><th>Aplicadas</th></tr></thead>
+<tbody id="monthTable"></tbody>
+</table>
+</section>
+</main>
+<div id="toast"></div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const MONTHS = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+const STORE_KEY = "controle-reajustes-v1";
+const SEED_SUPPLIERS = ["A Z INDUSTRIA E COMERCIO EIRELLI","AC METAIS","Alexandre Fabiano (AFA)","Alucast","Alumiflex","Alvinox","Arca Móveis","Argento","Art Peles","Arthi Decora","ARTIFEX","Atelie","Atelie Benini","Brasigran","Brazilian Scents","Bright Side","Carpinharia","CF Stones (Carlos Fernandes)","Companhia brasileira de cerâmica","Consart","Dimagra","Elepar","Elitte","EXPERIENCE MOVEIS - PROHOUSE","Fast Collor","FERNANDA PINEIRO PORTARO","Fornecedores internos (Marco, Argento e Fran)","Francener - Caman","FRANCISCO TEIXEIRA","Fremar","Gisela","Golden Art","GP Comercios Varejista","GR Moveis","Gramicut","Green House","Guilherme Holtz","Home","Ideal","In Line","Inaplast","Internigio","ITAL - EDUARDO ROCHA","Itu Marmores","Lumina Mais","Jeferson Carvalho Mallaca","JF METALURGICA - MULTYMETAL","Julien Jean","Juracy","Luiz Mendes","Maqfriger","Marcenaria Modelo","Marco Oliveira","Marco Antônio","Marco Aurélio","Marmoaria Margutti","Marmoraria Teixeira","Mármores","Master Cryl PENDENTE","Menfer","Millar","MIX FIBRAS","MJX","Modelo","N. TEC USINAGEM","Natalia Estima","Nova pasta","ORIGINALE","OUTDOOR IMPORTAÇÃO","P4","Pasifer","PASITEC","PINTURA MALACA","Plastmil","Prestifer","PRO HOUSE","Projeto Pedra","Rancan","REAJUSTE DE FORNECEDOR - VALOR FUTURO - 03.06.22","Renato augusto","ROBERTA SA - HOME","RRM - Roberto Marciano","San German","Serralheria","SevenPox OK","Simétrica","Studio Cavalli","Sukaina","Tania","Tatiane da Rosa Moveis","TOLEDO & SILVA","Vidraçaria YGG","Wupa Brasil","ZANATTA","Zero um cristais"];
+function seedState(){
+  return {
+    suppliers: SEED_SUPPLIERS.slice(),
+    products: [{
+      id: "seed-1", code: "01134029", description: "Reajuste",
+      supplier: "JF METALURGICA - MULTYMETAL", baseCost: 620.87,
+      notes: "", photo: null,
+      phases: [
+        { id: "seed-p1", month: "2026-11", kind: "fixed", value: 43.07, status: "aplicado", notes: "Suprimentos", seq: 1 },
+        { id: "seed-p2", month: "2027-02", kind: "target", value: 707.00, status: "pendente", notes: "Suprimentos", seq: 2 }
+      ]
+    }],
+    seq: 3
+  };
+}
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(!raw) return seedState();
+    const s = JSON.parse(raw);
+    if(!Array.isArray(s.suppliers)) s.suppliers = [];
+    if(!Array.isArray(s.products)) s.products = [];
+    for(const name of SEED_SUPPLIERS){ if(!s.suppliers.some((x)=>norm(x)===norm(name))) s.suppliers.push(name); }
+    return s;
+  }catch(e){ return seedState(); }
+}
+let state = loadState();
+function saveState(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+  catch(e){ toast("Não foi possível salvar: armazenamento do navegador cheio. Remova fotos grandes."); }
+}
+function norm(s){ return String(s==null?"":s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim(); }
+function escapeHtml(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+const brlFmt = new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
+function fmtBRL(n){ return brlFmt.format(Number(n)||0); }
+function fmtPct(n){ return (Number(n)||0).toLocaleString("pt-BR",{minimumFractionDigits:3,maximumFractionDigits:3}) + "%"; }
+function parseMoney(v){
+  if(typeof v === "number") return isFinite(v) ? v : null;
+  if(v==null) return null;
+  let s = String(v).trim().replace(/R\$\s*/gi,"").replace(/\s/g,"");
+  if(!s) return null;
+  if(s.indexOf(",")>=0 && s.indexOf(".")>=0) s = s.replace(/\./g,"").replace(",",".");
+  else if(s.indexOf(",")>=0) s = s.replace(",",".");
+  const n = parseFloat(s);
+  return isFinite(n) ? n : null;
+}
+function fmtMonth(key){
+  if(!key || !/^\d{4}-\d{2}$/.test(key)) return key||"—";
+  const y = Number(key.slice(0,4)), m = Number(key.slice(5,7));
+  return MONTHS[m-1] + "/" + String(y).slice(2);
+}
+function todayKey(){ const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); }
+function uid(){ return "id-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8); }
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.style.display="block"; clearTimeout(t._h); t._h=setTimeout(()=>{t.style.display="none";},3200); }
+function sortedPhases(p){ return p.phases.slice().sort((a,b)=> a.month===b.month ? (a.seq-b.seq) : (a.month<b.month?-1:1)); }
+function phaseCalc(p, phase, baseBefore){
+  let increase = 0, after = baseBefore;
+  if(phase.kind==="fixed"){ increase = Number(phase.value)||0; after = baseBefore + increase; }
+  else if(phase.kind==="percent"){ increase = baseBefore * ((Number(phase.value)||0)/100); after = baseBefore + increase; }
+  else { after = Number(phase.value)||0; increase = after - baseBefore; }
+  const pct = baseBefore ? (increase/baseBefore)*100 : 0;
+  return { increase, after, pct };
+}
+function productTotals(p){
+  let base = Number(p.baseCost)||0, totalIncrease = 0;
+  const rows = sortedPhases(p).map((ph)=>{
+    const c = phaseCalc(p, ph, base); base = c.after; totalIncrease += c.increase;
+    return { phase: ph, calc: c };
+  });
+  return { final: base, totalIncrease, rows };
+}
+function isOverdue(ph){ return ph.status==="pendente" && ph.month < todayKey(); }
+function renderSuppliers(){
+  const q = norm($("supplierFilter").value);
+  const list = state.suppliers.filter((n)=>!q || norm(n).indexOf(q)>=0);
+  $("supplierCount").textContent = state.suppliers.length;
+  $("supplierList").innerHTML = list.map((n)=>"<div>"+escapeHtml(n)+"</div>").join("") || '<div class="muted">Nenhum fornecedor encontrado.</div>';
+  $("supplierDatalist").innerHTML = state.suppliers.map((n)=>'<option value="'+escapeHtml(n)+'">').join("");
+  const sel = $("productSupplierFilter"), cur = sel.value;
+  sel.innerHTML = '<option value="">Todos</option>' + state.suppliers.map((n)=>'<option value="'+escapeHtml(n)+'">'+escapeHtml(n)+"</option>").join("");
+  sel.value = cur;
+}
+function renderSummary(){
+  let phases=0, pending=0, overdue=0, increase=0;
+  for(const p of state.products){
+    const t = productTotals(p);
+    phases += p.phases.length; increase += t.totalIncrease;
+    for(const ph of p.phases){ if(ph.status==="pendente") pending++; if(isOverdue(ph)) overdue++; }
+  }
+  $("sumProducts").textContent = state.products.length;
+  $("sumPhases").textContent = phases;
+  $("sumPending").textContent = pending;
+  $("sumOverdue").textContent = overdue;
+  $("sumIncrease").textContent = fmtBRL(increase);
+}
+function renderProducts(){
+  const q = norm($("productSearch").value), sup = $("productSupplierFilter").value, sort = $("productSort").value;
+  let list = state.products.filter((p)=> (!sup || p.supplier===sup) && (!q || norm(p.code+" "+p.description+" "+p.supplier).indexOf(q)>=0));
+  list = list.slice().sort((a,b)=>{
+    if(sort==="description") return norm(a.description).localeCompare(norm(b.description));
+    if(sort==="supplier") return norm(a.supplier).localeCompare(norm(b.supplier));
+    if(sort==="final") return productTotals(a).final - productTotals(b).final;
+    return String(a.code).localeCompare(String(b.code));
+  });
+  if(!list.length){ $("productList").innerHTML = '<p class="muted">Nenhum produto cadastrado com esse filtro. Use “Novo produto” ou a importação por Excel.</p>'; return; }
+  $("productList").innerHTML = list.map((p)=>{
+    const t = productTotals(p);
+    const rows = t.rows.map((r)=>{
+      const ph = r.phase, c = r.calc;
+      const kindLabel = ph.kind==="fixed" ? "Valor do aumento" : ph.kind==="target" ? "Custo final" : "Porcentagem";
+      const valLabel = ph.kind==="percent" ? fmtPct(ph.value) : fmtBRL(ph.value);
+      const badge = isOverdue(ph) ? '<span class="badge overdue">Vencida</span>' : (ph.status==="aplicado" ? '<span class="badge">Aplicada</span>' : '<span class="badge pending">Pendente</span>');
+      return '<div class="phase'+(isOverdue(ph)?" overdue":"")+'"><div class="row"><div><b>'+escapeHtml(fmtMonth(ph.month))+'</b> '+badge+' <span class="muted">'+escapeHtml(kindLabel)+": "+escapeHtml(valLabel)+" · aumento "+fmtBRL(c.increase)+" ("+fmtPct(c.pct)+") · custo após a fase "+fmtBRL(c.after)+"</span></div>"
+        + '<div class="narrow"><button type="button" class="small ghost" data-action="edit-phase" data-product="'+p.id+'" data-phase="'+ph.id+'">Editar</button> '
+        + '<button type="button" class="small danger" data-action="del-phase" data-product="'+p.id+'" data-phase="'+ph.id+'">Excluir</button></div></div>'
+        + (ph.notes ? '<div class="muted">'+escapeHtml(ph.notes)+"</div>" : "") + "</div>";
+    }).join("");
+    return '<div class="card" style="margin-bottom:12px"><div class="row">'
+      + (p.photo ? '<div class="narrow"><img class="thumb" src="'+escapeHtml(p.photo)+'" alt="Foto do produto"></div>' : "")
+      + '<div><b>'+escapeHtml(p.code||"—")+'</b> — '+escapeHtml(p.description||"")+'<div class="muted">'+escapeHtml(p.supplier||"")+" · custo atual "+fmtBRL(p.baseCost)+" · custo final "+fmtBRL(t.final)+"</div></div>"
+      + '<div class="narrow"><button type="button" class="small ghost" data-action="add-phase" data-product="'+p.id+'">Nova fase</button> '
+      + '<button type="button" class="small ghost" data-action="edit-product" data-product="'+p.id+'">Editar</button> '
+      + '<button type="button" class="small danger" data-action="del-product" data-product="'+p.id+'">Excluir</button></div></div>'
+      + (p.photo ? '<div style="margin-top:8px"><img class="bigimg" src="'+escapeHtml(p.photo)+'" alt="Foto do produto"></div>' : "")
+      + (p.notes ? '<p class="muted">'+escapeHtml(p.notes)+"</p>" : "")
+      + rows + "</div>";
+  }).join("");
+}
+function renderMonthTable(){
+  const byMonth = {};
+  for(const p of state.products){
+    for(const r of productTotals(p).rows){
+      const k = r.phase.month;
+      if(!byMonth[k]) byMonth[k] = { phases:0, increase:0, pending:0, applied:0 };
+      byMonth[k].phases++; byMonth[k].increase += r.calc.increase;
+      if(r.phase.status==="pendente") byMonth[k].pending++; else byMonth[k].applied++;
+    }
+  }
+  const keys = Object.keys(byMonth).sort();
+  $("monthTable").innerHTML = keys.map((k)=>"<tr"+(byMonth[k].pending && k<todayKey() ? ' class="overdue"' : "")+"><td>"+escapeHtml(fmtMonth(k))+"</td><td>"+byMonth[k].phases+"</td><td>"+fmtBRL(byMonth[k].increase)+"</td><td>"+byMonth[k].pending+"</td><td>"+byMonth[k].applied+"</td></tr>").join("") || '<tr><td colspan="5" class="muted">Sem fases lançadas.</td></tr>';
+}
+function renderAdjProducts(){
+  $("adjProducts").innerHTML = state.products.map((p)=>'<label><input type="checkbox" class="adj-check" value="'+p.id+'"> '+escapeHtml(p.code||"—")+" — "+escapeHtml(p.description||"")+' <span class="muted">('+escapeHtml(p.supplier||"")+" · atual "+fmtBRL(p.baseCost)+")</span></label>").join("") || '<span class="muted">Nenhum produto cadastrado.</span>';
+}
+function renderAll(){ renderSuppliers(); renderSummary(); renderProducts(); renderMonthTable(); renderAdjProducts(); }
+let pendingPhoto = null;
+function computeBaseBefore(p, month, excludeId, seq){
+  let base = Number(p.baseCost)||0;
+  for(const r of productTotals(p).rows){
+    const ph = r.phase;
+    if(ph.id===excludeId) continue;
+    if(ph.month < month || (ph.month===month && ph.seq < (seq||Infinity))) base = r.calc.after;
+    else if(ph.month > month) break;
+  }
+  return base;
+}
+function kindLabel(kind){ return kind==="fixed" ? "Valor do aumento (R$)" : kind==="target" ? "Custo final (R$)" : "Porcentagem (%)"; }
+function openProductForm(p){
+  $("productFormTitle").textContent = p ? "Editar produto" : "Novo produto";
+  $("pfId").value = p ? p.id : "";
+  $("pfSupplier").value = p ? p.supplier : "";
+  $("pfCode").value = p ? p.code : "";
+  $("pfDesc").value = p ? p.description : "";
+  $("pfCost").value = p ? String(Number(p.baseCost)||0).replace(".",",") : "";
+  $("pfNotes").value = p ? (p.notes||"") : "";
+  $("pfPhoto").value = "";
+  pendingPhoto = p ? p.photo : null;
+  $("pfPhotoPreview").innerHTML = pendingPhoto ? '<img class="bigimg" src="'+escapeHtml(pendingPhoto)+'" alt="Foto do produto">' : "";
+  $("productFormCard").scrollIntoView({behavior:"smooth"});
+  $("pfSupplier").focus();
+}
+function openPhaseForm(productId, ph){
+  const p = state.products.find((x)=>x.id===productId);
+  if(!p) return;
+  $("phaseFormTitle").textContent = (ph ? "Editar fase de " : "Nova fase de ") + (p.code||"") + " — " + (p.description||"");
+  $("phId").value = ph ? ph.id : "";
+  $("phProductId").value = productId;
+  $("phMonth").value = ph ? ph.month : todayKey();
+  $("phKind").value = ph ? ph.kind : "fixed";
+  $("phValue").value = ph ? String(Number(ph.value)||0).replace(".",",") : "";
+  $("phStatus").value = ph ? ph.status : "pendente";
+  $("phNotes").value = ph ? (ph.notes||"") : "";
+  updatePhasePreview();
+  $("phaseFormCard").scrollIntoView({behavior:"smooth"});
+}
+function updatePhasePreview(){
+  const pid = $("phProductId").value;
+  const p = state.products.find((x)=>x.id===pid);
+  if(!p || !$("phMonth").value){ $("phCalcPreview").textContent=""; return; }
+  const kind = $("phKind").value, val = parseMoney($("phValue").value);
+  const phId = $("phId").value || null;
+  const base = computeBaseBefore(p, $("phMonth").value, phId, phId ? (p.phases.find((x)=>x.id===phId)||{}).seq : Infinity);
+  if(val==null){ $("phCalcPreview").textContent = "Custo antes desta fase: "+fmtBRL(base)+". Informe o valor para ver o cálculo."; return; }
+  const c = phaseCalc(p, {kind, value: val}, base);
+  $("phCalcPreview").textContent = "Custo antes: "+fmtBRL(base)+" · aumento: "+fmtBRL(c.increase)+" ("+fmtPct(c.pct)+") · custo após a fase: "+fmtBRL(c.after)+".";
+}
+function saveProduct(){
+  const id = $("pfId").value || null;
+  const supplier = $("pfSupplier").value.trim(), code = $("pfCode").value.trim();
+  const description = $("pfDesc").value.trim(), cost = parseMoney($("pfCost").value);
+  if(!supplier){ toast("Informe o fornecedor."); return; }
+  if(!description){ toast("Informe a descrição do produto."); return; }
+  if(cost==null){ toast("Informe o custo seco atual."); return; }
+  const dup = state.products.find((x)=>x.id!==id && code && x.code && norm(x.code)===norm(code));
+  if(dup){ toast("Já existe um produto com esse código."); return; }
+  if(!state.suppliers.some((x)=>norm(x)===norm(supplier))) state.suppliers.push(supplier);
+  if(id){
+    const p = state.products.find((x)=>x.id===id); if(!p) return;
+    Object.assign(p, { supplier, code, description, baseCost: cost, notes: $("pfNotes").value.trim(), photo: pendingPhoto });
+  } else {
+    state.products.push({ id: uid(), supplier, code, description, baseCost: cost, notes: $("pfNotes").value.trim(), photo: pendingPhoto, phases: [] });
+  }
+  saveState(); renderAll(); toast("Produto salvo.");
+  $("pfId").value=""; $("pfSupplier").value=""; $("pfCode").value=""; $("pfDesc").value=""; $("pfCost").value=""; $("pfNotes").value=""; $("pfPhoto").value=""; pendingPhoto=null; $("pfPhotoPreview").innerHTML="";
+}
+function savePhase(){
+  const pid = $("phProductId").value;
+  const p = state.products.find((x)=>x.id===pid);
+  if(!p){ toast("Escolha um produto para lançar a fase."); return; }
+  const month = $("phMonth").value, kind = $("phKind").value, val = parseMoney($("phValue").value);
+  if(!month){ toast("Informe o mês de referência."); return; }
+  if(val==null){ toast("Informe o valor do aumento."); return; }
+  if(kind==="target" && val<=0){ toast("O custo final precisa ser maior que zero."); return; }
+  const id = $("phId").value || null;
+  const dup = p.phases.find((x)=>x.id!==id && x.month===month);
+  if(dup){ toast("Este produto já tem uma fase em "+fmtMonth(month)+". Edite a fase existente."); return; }
+  if(id){
+    const ph = p.phases.find((x)=>x.id===id); if(!ph) return;
+    Object.assign(ph, { month, kind, value: val, status: $("phStatus").value, notes: $("phNotes").value.trim() });
+  } else {
+    p.phases.push({ id: uid(), month, kind, value: val, status: $("phStatus").value, notes: $("phNotes").value.trim(), seq: state.seq++ });
+  }
+  saveState(); renderAll(); toast("Fase salva.");
+}
+function updateAdjPreview(){
+  const month = $("adjMonth").value, kind = $("adjKind").value, val = parseMoney($("adjValue").value);
+  const checked = Array.from(document.querySelectorAll(".adj-check:checked")).map((c)=>c.value);
+  if(!checked.length || !month || val==null){ $("adjPreview").innerHTML=""; return; }
+  $("adjPreview").innerHTML = "<table><thead><tr><th>Produto</th><th>Custo antes</th><th>Aumento</th><th>Custo após</th></tr></thead><tbody>"
+    + checked.map((pid)=>{
+      const p = state.products.find((x)=>x.id===pid); if(!p) return "";
+      const base = computeBaseBefore(p, month, null, Infinity);
+      const c = phaseCalc(p, {kind, value: val}, base);
+      return "<tr><td>"+escapeHtml(p.code)+" — "+escapeHtml(p.description)+"</td><td>"+fmtBRL(base)+"</td><td>"+fmtBRL(c.increase)+" ("+fmtPct(c.pct)+")</td><td>"+fmtBRL(c.after)+"</td></tr>";
+    }).join("") + "</tbody></table>";
+}
+function saveAdj(){
+  const month = $("adjMonth").value, kind = $("adjKind").value, val = parseMoney($("adjValue").value);
+  const checked = Array.from(document.querySelectorAll(".adj-check:checked")).map((c)=>c.value);
+  if(!checked.length){ toast("Selecione ao menos um produto."); return; }
+  if(!month){ toast("Informe o mês de referência."); return; }
+  if(val==null){ toast("Informe o valor do aumento."); return; }
+  let created = 0, skipped = [];
+  for(const pid of checked){
+    const p = state.products.find((x)=>x.id===pid); if(!p) continue;
+    if(p.phases.some((x)=>x.month===month)){ skipped.push(p.code||p.description); continue; }
+    p.phases.push({ id: uid(), month, kind, value: val, status: $("adjStatus").value, notes: $("adjNotes").value.trim(), seq: state.seq++ });
+    created++;
+  }
+  saveState(); renderAll(); updateAdjPreview();
+  toast(created + " fase(s) lançada(s)." + (skipped.length ? " Já tinham fase em "+fmtMonth(month)+": "+skipped.join(", ")+"." : ""));
+}
+$("productList").addEventListener("click", (ev)=>{
+  const btn = ev.target.closest("button[data-action]"); if(!btn) return;
+  const pid = btn.getAttribute("data-product"), phid = btn.getAttribute("data-phase");
+  const p = state.products.find((x)=>x.id===pid); if(!p) return;
+  const action = btn.getAttribute("data-action");
+  if(action==="edit-product") openProductForm(p);
+  else if(action==="del-product"){ if(confirm("Excluir o produto "+(p.code||"")+" e todas as suas fases?")){ state.products = state.products.filter((x)=>x.id!==pid); saveState(); renderAll(); toast("Produto excluído."); } }
+  else if(action==="add-phase") openPhaseForm(pid, null);
+  else if(action==="edit-phase"){ const ph = p.phases.find((x)=>x.id===phid); if(ph) openPhaseForm(pid, ph); }
+  else if(action==="del-phase"){ if(confirm("Excluir a fase de "+fmtMonth((p.phases.find((x)=>x.id===phid)||{}).month||"")+"?")){ p.phases = p.phases.filter((x)=>x.id!==phid); saveState(); renderAll(); toast("Fase excluída."); } }
+});
+function downscalePhoto(file, done){
+  const img = new Image();
+  const url = URL.createObjectURL(file);
+  img.onload = ()=>{
+    const max = 900, scale = Math.min(1, max/Math.max(img.width, img.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(img.width*scale); canvas.height = Math.round(img.height*scale);
+    canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+    URL.revokeObjectURL(url);
+    done(canvas.toDataURL("image/jpeg", 0.82));
+  };
+  img.onerror = ()=>{ URL.revokeObjectURL(url); toast("Não foi possível ler a foto."); };
+  img.src = url;
+}
+let importLines = [];
+const MONTH_NAMES = {jan:1,fev:2,mar:3,abr:4,mai:5,jun:6,jul:7,ago:8,set:9,out:10,nov:11,dez:12};
+function parseMonthText(v){
+  if(v instanceof Date && !isNaN(v)) return v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0");
+  const s = String(v==null?"":v).trim().toLowerCase();
+  if(!s) return null;
+  let m = s.match(/(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[^\d]*(\d{2,4})/);
+  if(m){ const y = Number(m[2]); return (y<100?2000+y:y)+"-"+String(MONTH_NAMES[m[1]]).padStart(2,"0"); }
+  m = s.match(/^(\d{1,2})[\/\-](\d{2,4})$/);
+  if(m){ const mo = Number(m[1]), y = Number(m[2]); if(mo>=1 && mo<=12) return (y<100?2000+y:y)+"-"+String(mo).padStart(2,"0"); }
+  m = s.match(/^(\d{4})-(\d{1,2})/);
+  if(m) return m[1]+"-"+String(Number(m[2])).padStart(2,"0");
+  return null;
+}
+function classifyHeader(h){
+  const n = norm(h);
+  if(!n) return { type: "ignore" };
+  const month = parseMonthText(h);
+  if(month){
+    let kind = "target";
+    if(n.indexOf("percent")>=0 || String(h).indexOf("%")>=0) kind = "percent";
+    else if(n.indexOf("aumento")>=0) kind = "fixed";
+    return { type: "date", month, kind };
+  }
+  if(n.indexOf("cod")===0 || n.indexOf("codigo")>=0) return { type: "code" };
+  if(n.indexOf("desc")>=0) return { type: "description" };
+  if(n.indexOf("fornec")>=0) return { type: "supplier" };
+  if(n.indexOf("data")>=0 || n==="mes" || n.indexOf("referencia")>=0) return { type: "refdate" };
+  if(n.indexOf("custo novo")>=0 || n.indexOf("custo apos")>=0 || n.indexOf("custo final")>=0) return { type: "newcost" };
+  if(n.indexOf("custo")>=0) return { type: "base" };
+  return { type: "ignore" };
+}
+function codeKey(code){ return String(code==null?"":code).trim().replace(/^0+/,"") || "0"; }
+function handleImportFile(file){
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (e)=>{
+    try{
+      const wb = XLSX.read(e.target.result, { type: "array", cellDates: true });
+      const parsed = parseWorkbook(wb);
+      importLines = parsed.lines;
+      renderImportPreview(parsed.warnings);
+    }catch(err){ toast("Não foi possível ler o arquivo. Verifique se é um .xlsx válido."); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+function parseWorkbook(wb){
+  const warnings = [];
+  for(const sheetName of wb.SheetNames){
+    const ws = wb.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
+    const parsed = parseRows(rows);
+    if(parsed.found) return { lines: parsed.lines, warnings: parsed.warnings };
+    if(parsed.lines.length) warnings.push("Aba "+sheetName+": cabeçalho não identificado.");
+  }
+  return { lines: [], warnings: warnings.length ? warnings : ["Nenhuma linha de produtos foi entendida no arquivo."] };
+}
+function parseRows(rows){
+  const warnings = [];
+  let headerIdx = -1, cols = null;
+  for(let i=0;i<Math.min(rows.length,15);i++){
+    const row = rows[i]||[];
+    const cls = row.map((c)=>classifyHeader(c));
+    const score = cls.filter((c)=>c.type!=="ignore").length;
+    const hasId = cls.some((c)=>c.type==="code"||c.type==="description");
+    if(score>=2 && hasId){ headerIdx=i; cols=cls; break; }
+  }
+  if(headerIdx<0) return { found:false, lines:[], warnings };
+  const longFormat = cols.some((c)=>c.type==="refdate") && cols.some((c)=>c.type==="newcost");
+  const lines = [];
+  const headerNorm = (rows[headerIdx]||[]).map((c)=>norm(c));
+  for(let i=headerIdx+1;i<rows.length;i++){
+    const row = rows[i]||[];
+    const cells = row.map((c)=> c==null ? "" : String(c).trim());
+    if(cells.every((c)=>!c)) continue;
+    if(norm(cells[0]).indexOf("total")===0) continue;
+    if(cells.map((c)=>norm(c)).join("|")===headerNorm.join("|")) continue;
+    const get = (type)=>{
+      const idx = cols.findIndex((c)=>c.type===type);
+      return idx>=0 ? row[idx] : null;
+    };
+    const code = get("code"); const codeStr = code==null||String(code).trim()==="" ? "" : String(code).trim();
+    const description = String(get("description")||"").trim();
+    const supplier = String(get("supplier")||"").trim();
+    const baseCost = parseMoney(get("base"));
+    if(!codeStr && !description) continue;
+    if(!supplier){ warnings.push("Linha "+(i+1)+": sem fornecedor, ignorada ("+(codeStr||description)+")."); continue; }
+    if(longFormat){
+      const month = parseMonthText(get("refdate"));
+      const val = parseMoney(get("newcost"));
+      if(!month || val==null){ warnings.push("Linha "+(i+1)+": data ou custo novo não entendido."); continue; }
+      lines.push({ code: codeStr, description, supplier, baseCost, month, kind: "target", value: val, include: true });
+      continue;
+    }
+    const dateCols = cols.map((c,idx)=>({c, idx})).filter((x)=>x.c.type==="date");
+    if(!dateCols.length){
+      warnings.push("Linha "+(i+1)+": nenhuma coluna de data (fase) identificada.");
+      continue;
+    }
+    let anyPhase = false;
+    for(const dc of dateCols){
+      const raw = row[dc.idx];
+      let val = parseMoney(raw);
+      if(val==null) continue;
+      if(dc.c.kind==="percent" && val>0 && val<1) val = val*100;
+      anyPhase = true;
+      lines.push({ code: codeStr, description, supplier, baseCost, month: dc.c.month, kind: dc.c.kind, value: val, include: true });
+    }
+    if(!anyPhase) warnings.push("Linha "+(i+1)+": sem valores de fase ("+(codeStr||description)+").");
+  }
+  return { found:true, lines, warnings };
+}
+function renderImportPreview(warnings){
+  $("importWarnings").innerHTML = warnings.length ? '<div class="warnbox">'+escapeHtml(warnings.join("\n"))+"</div>" : "";
+  if(!importLines.length){ $("importPreview").innerHTML = '<p class="muted">Nenhuma linha para importar.</p>'; $("importActions").classList.add("hidden"); return; }
+  $("importPreview").innerHTML = "<table><thead><tr><th></th><th>Código</th><th>Descrição</th><th>Fornecedor</th><th>Mês</th><th>Jeito</th><th>Valor</th><th>Custo atual</th></tr></thead><tbody>"
+    + importLines.map((ln,idx)=>"<tr><td><input type='checkbox' class='imp-check' data-idx='"+idx+"'"+(ln.include?" checked":"")+"'></td><td>"+escapeHtml(ln.code)+"</td><td>"+escapeHtml(ln.description)+"</td><td>"+escapeHtml(ln.supplier)+"</td><td>"+escapeHtml(fmtMonth(ln.month))+"</td><td>"+escapeHtml(kindLabel(ln.kind))+"</td><td><input type='text' class='imp-value' data-idx='"+idx+"' value='"+escapeHtml(String(ln.value).replace(".",","))+"' style='width:110px'></td><td>"+(ln.baseCost==null?"—":fmtBRL(ln.baseCost))+"</td></tr>").join("")
+    + "</tbody></table><p class='muted'>Confira e corrija os valores antes de salvar. Produtos já cadastrados com o mesmo código são reaproveitados e fases já lançadas no mesmo mês não são duplicadas.</p>";
+  $("importActions").classList.remove("hidden");
+}
+function saveImport(){
+  document.querySelectorAll(".imp-check").forEach((c)=>{ importLines[Number(c.getAttribute("data-idx"))].include = c.checked; });
+  document.querySelectorAll(".imp-value").forEach((inp)=>{ const ln = importLines[Number(inp.getAttribute("data-idx"))]; const v = parseMoney(inp.value); if(v!=null) ln.value = v; });
+  let created=0, reused=0, phases=0, skipped=0, skippedNoBase=0;
+  const byCode = {};
+  for(const ln of importLines){ if(!ln.include) continue; (byCode[codeKey(ln.code)] = byCode[codeKey(ln.code)]||[]).push(ln); }
+  for(const key of Object.keys(byCode)){
+    const group = byCode[key].sort((a,b)=>a.month<b.month?-1:1);
+    const first = group[0];
+    let p = state.products.find((x)=>codeKey(x.code)===key);
+    if(p){ reused++; }
+    else {
+      if(first.baseCost==null){ skippedNoBase += group.length; continue; }
+      p = { id: uid(), code: first.code, description: first.description, supplier: first.supplier, baseCost: first.baseCost, notes: "", photo: null, phases: [] };
+      state.products.push(p); created++;
+    }
+    if(!state.suppliers.some((x)=>norm(x)===norm(p.supplier))) state.suppliers.push(p.supplier);
+    for(const ln of group){
+      if(p.phases.some((x)=>x.month===ln.month)){ skipped++; continue; }
+      p.phases.push({ id: uid(), month: ln.month, kind: ln.kind, value: ln.value, status: "pendente", notes: "", seq: state.seq++ });
+      phases++;
+    }
+  }
+  saveState(); renderAll();
+  importLines = []; $("importPreview").innerHTML=""; $("importWarnings").innerHTML=""; $("importActions").classList.add("hidden"); $("uploadFile").value="";
+  toast("Importação salva: "+created+" produto(s) novo(s), "+reused+" reaproveitado(s), "+phases+" fase(s)."+(skipped? " "+skipped+" fase(s) já existiam e não foram duplicadas.":"")+(skippedNoBase? " "+skippedNoBase+" linha(s) sem custo atual foram ignoradas.":""));
+}
+function exportExcel(){
+  if(typeof XLSX === "undefined"){ toast("A biblioteca de Excel não carregou. Verifique a conexão e tente de novo."); return; }
+  const now = new Date();
+  const stamp = now.toLocaleString("pt-BR");
+  let totalIncrease=0, totalBase=0, totalFinal=0, totalPhases=0, pending=0, overdue=0;
+  const itemRows = [["Fornecedor","Código","Descrição","Custo atual (R$)","Custo final (R$)","Nº de fases","Observações"]];
+  const phaseRows = [["Fornecedor","Código","Descrição","Mês de referência","Jeito de lançar","Aumento (R$)","% de aumento","Custo após a fase (R$)","Situação","Observações"]];
+  const byMonth = {};
+  for(const p of state.products){
+    const t = productTotals(p);
+    totalIncrease += t.totalIncrease; totalBase += Number(p.baseCost)||0; totalFinal += t.final; totalPhases += p.phases.length;
+    itemRows.push([p.supplier, p.code, p.description, Number((Number(p.baseCost)||0).toFixed(2)), Number(t.final.toFixed(2)), p.phases.length, p.notes||""]);
+    let base = Number(p.baseCost)||0;
+    for(const r of t.rows){
+      const ph = r.phase;
+      if(ph.status==="pendente") pending++;
+      if(isOverdue(ph)) overdue++;
+      phaseRows.push([p.supplier, p.code, p.description, fmtMonth(ph.month), kindLabel(ph.kind), Number(r.calc.increase.toFixed(2)), Number(r.calc.pct.toFixed(3)), Number(r.calc.after.toFixed(2)), ph.status==="aplicado"?"Aplicado":(isOverdue(ph)?"Pendente (vencida)":"Pendente"), ph.notes||""]);
+      if(!byMonth[ph.month]) byMonth[ph.month]={phases:0,increase:0,pending:0,applied:0};
+      byMonth[ph.month].phases++; byMonth[ph.month].increase+=r.calc.increase;
+      if(ph.status==="pendente") byMonth[ph.month].pending++; else byMonth[ph.month].applied++;
+      base = r.calc.after;
+    }
+  }
+  const summaryRows = [["Controle de Reajustes de Fornecedores"],["Gerado em", stamp],[],["Fornecedores", state.suppliers.length],["Produtos", state.products.length],["Fases", totalPhases],["Fases pendentes", pending],["Fases vencidas", overdue],["Aumento total (R$)", Number(totalIncrease.toFixed(2))],["Custo atual total (R$)", Number(totalBase.toFixed(2))],["Custo final total (R$)", Number(totalFinal.toFixed(2))]];
+  const monthRows = [["Mês","Fases","Aumento total (R$)","Pendentes","Aplicadas"]];
+  for(const k of Object.keys(byMonth).sort()) monthRows.push([fmtMonth(k), byMonth[k].phases, Number(byMonth[k].increase.toFixed(2)), byMonth[k].pending, byMonth[k].applied]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows), "Resumo");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(itemRows), "Itens");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(phaseRows), "Parcelas");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(monthRows), "Por mês");
+  const fname = "controle-reajustes-"+now.getFullYear()+String(now.getMonth()+1).padStart(2,"0")+String(now.getDate()).padStart(2,"0")+".xlsx";
+  XLSX.writeFile(wb, fname);
+  toast("Planilha gerada: "+fname);
+}
+$("supplierFilter").addEventListener("input", renderSuppliers);
+$("addSupplierBtn").addEventListener("click", ()=>{
+  const name = $("newSupplierName").value.trim();
+  if(!name){ toast("Informe o nome do fornecedor."); return; }
+  if(state.suppliers.some((x)=>norm(x)===norm(name))){ toast("Esse fornecedor já está cadastrado."); return; }
+  state.suppliers.push(name); saveState(); renderSuppliers(); $("newSupplierName").value=""; toast("Fornecedor cadastrado.");
+});
+$("newSupplierName").addEventListener("keydown", (e)=>{ if(e.key==="Enter"){ e.preventDefault(); $("addSupplierBtn").click(); } });
+$("productSearch").addEventListener("input", renderProducts);
+$("productSupplierFilter").addEventListener("change", renderProducts);
+$("productSort").addEventListener("change", renderProducts);
+$("newProductBtn").addEventListener("click", ()=>openProductForm(null));
+$("saveProductBtn").addEventListener("click", saveProduct);
+$("cancelProductBtn").addEventListener("click", ()=>{ $("pfId").value=""; $("pfSupplier").value=""; $("pfCode").value=""; $("pfDesc").value=""; $("pfCost").value=""; $("pfNotes").value=""; $("pfPhoto").value=""; pendingPhoto=null; $("pfPhotoPreview").innerHTML=""; });
+$("pfPhoto").addEventListener("change", (e)=>{
+  const f = e.target.files && e.target.files[0]; if(!f) return;
+  downscalePhoto(f, (url)=>{ pendingPhoto = url; $("pfPhotoPreview").innerHTML = '<img class="bigimg" src="'+escapeHtml(url)+'" alt="Foto do produto">'; });
+});
+$("savePhaseBtn").addEventListener("click", savePhase);
+$("cancelPhaseBtn").addEventListener("click", ()=>{ $("phaseFormCard").classList.add("hidden"); });
+["phMonth","phKind","phValue"].forEach((id)=>$(id).addEventListener("input", updatePhasePreview));
+$("tabManualBtn").addEventListener("click", ()=>{ $("tabManual").classList.remove("hidden"); $("tabUpload").classList.add("hidden"); $("tabManualBtn").classList.add("active"); $("tabUploadBtn").classList.remove("active"); });
+$("tabUploadBtn").addEventListener("click", ()=>{ $("tabUpload").classList.remove("hidden"); $("tabManual").classList.add("hidden"); $("tabUploadBtn").classList.add("active"); $("tabManualBtn").classList.remove("active"); });
+["adjMonth","adjKind","adjValue"].forEach((id)=>$(id).addEventListener("input", updateAdjPreview));
+$("adjProducts").addEventListener("change", updateAdjPreview);
+$("saveAdjBtn").addEventListener("click", saveAdj);
+$("uploadFile").addEventListener("change", (e)=>{ const f = e.target.files && e.target.files[0]; if(f) handleImportFile(f); });
+$("saveImportBtn").addEventListener("click", saveImport);
+$("cancelImportBtn").addEventListener("click", ()=>{ importLines=[]; $("importPreview").innerHTML=""; $("importWarnings").innerHTML=""; $("importActions").classList.add("hidden"); $("uploadFile").value=""; });
+$("exportBtn").addEventListener("click", exportExcel);
+$("phaseFormCard").classList.add("hidden");
+$("adjMonth").value = todayKey();
+renderAll();
+</script>
+</body>
+</html>
